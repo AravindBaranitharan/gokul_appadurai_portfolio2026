@@ -115,6 +115,29 @@ body {
   overflow-x: hidden;
 }
 
+/* ---- Subtle Three.js Ambient Layer ---- */
+.three-ambient-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.55;
+  mix-blend-mode: screen;
+}
+
+.three-ambient-layer canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  filter: blur(0.2px);
+}
+
+@media (max-width: 768px) {
+  .three-ambient-layer {
+    opacity: 0.42;
+  }
+}
+
 /* ---- Noise Overlay ---- */
 .noise-overlay {
   position: fixed;
@@ -411,3 +434,11 @@ input:focus, textarea:focus {
   border-color: var(--color-lime) !important;
   box-shadow: 0 0 0 3px rgba(204, 255, 0, 0.15);
 }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .three-ambient-layer {
+    opacity: 0.28;
+  }
+}
+

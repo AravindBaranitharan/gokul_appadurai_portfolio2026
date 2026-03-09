@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
+import * as THREE from "three";
 
 /* ============================================
    DATA
@@ -1270,6 +1271,120 @@ function BackToTop() {
   );
 }
 
+function ThreeAmbientLayer() {
+  const mountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const mountEl = mountRef.current;
+    if (!mountEl) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const scene = new THREE.Scene();
+
+    const sizes = {
+      width: mountEl.clientWidth,
+      height: mountEl.clientHeight,
+    };
+
+    const camera = new THREE.PerspectiveCamera(60, sizes.width / sizes.height, 0.1, 70);
+    camera.position.z = 9.5;
+
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(sizes.width, sizes.height);
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    mountEl.appendChild(renderer.domElement);
+
+    const particleCount = reducedMotion ? 180 : 420;
+    const positions = new Float32Array(particleCount * 3);
+
+    for (let i = 0; i < particleCount; i += 1) {
+      const radius = 5 + Math.random() * 7;
+      const theta = Math.random() * Math.PI * 2;
+      const height = (Math.random() - 0.5) * 4.4;
+
+      positions[i * 3] = Math.cos(theta) * radius;
+      positions[i * 3 + 1] = height;
+      positions[i * 3 + 2] = Math.sin(theta) * radius;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+
+    const material = new THREE.PointsMaterial({
+      color: 0xccff00,
+      size: reducedMotion ? 0.032 : 0.042,
+      transparent: true,
+      opacity: 0.18,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+
+    const points = new THREE.Points(geometry, material);
+    scene.add(points);
+
+    const pointerTarget = { x: 0, y: 0 };
+    const pointerCurrent = { x: 0, y: 0 };
+
+    const onPointerMove = (event: PointerEvent) => {
+      pointerTarget.x = (event.clientX / window.innerWidth - 0.5) * 2;
+      pointerTarget.y = (event.clientY / window.innerHeight - 0.5) * 2;
+    };
+
+    const onResize = () => {
+      if (!mountRef.current) return;
+      sizes.width = mountRef.current.clientWidth;
+      sizes.height = mountRef.current.clientHeight;
+      camera.aspect = sizes.width / sizes.height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(sizes.width, sizes.height);
+    };
+
+    window.addEventListener("resize", onResize);
+    if (!reducedMotion) {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+    }
+
+    const clock = new THREE.Clock();
+    let rafId = 0;
+
+    const animate = () => {
+      const elapsed = clock.getElapsedTime();
+
+      pointerCurrent.x += (pointerTarget.x - pointerCurrent.x) * 0.04;
+      pointerCurrent.y += (pointerTarget.y - pointerCurrent.y) * 0.04;
+
+      points.rotation.y = elapsed * 0.015;
+      points.rotation.x = Math.sin(elapsed * 0.12) * 0.04;
+      points.position.x = pointerCurrent.x * 0.25;
+      points.position.y = -pointerCurrent.y * 0.18;
+
+      material.opacity = reducedMotion ? 0.12 : 0.12 + Math.sin(elapsed * 0.7) * 0.04;
+
+      renderer.render(scene, camera);
+      rafId = requestAnimationFrame(animate);
+    };
+
+    animate();
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointermove", onPointerMove);
+      geometry.dispose();
+      material.dispose();
+      renderer.dispose();
+      if (mountEl.contains(renderer.domElement)) {
+        mountEl.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  return <div className="three-ambient-layer" ref={mountRef} aria-hidden="true" />;
+}
+
 /* ============================================
    PARALLAX GLOW SPHERES
    ============================================ */
@@ -1301,6 +1416,7 @@ export default function Home() {
     <>
       <ScrollProgress progress={scrollProgress} />
       <CursorGlow mousePos={mousePos} />
+      <ThreeAmbientLayer />
       <div className="noise-overlay" />
       <ParallaxSpheres mousePos={mousePos} />
 
